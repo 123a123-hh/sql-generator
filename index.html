@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HIS SQL 生成器 Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: { 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' },
+                        accent: { 500: '#06b6d4', 600: '#0891b2' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+        :root {
+            --bg-deep: #0a0e1a;
+            --bg-panel: #111827;
+            --bg-card: #1a2236;
+            --bg-card-hover: #1f2a42;
+            --bg-input: #0d1321;
+            --border-dim: rgba(148,163,184,.08);
+            --border-mid: rgba(148,163,184,.15);
+            --border-glow: rgba(56,189,248,.35);
+            --text-primary: #e2e8f0;
+            --text-secondary: #94a3b8;
+            --text-muted: #475569;
+            --accent-cyan: #22d3ee;
+            --accent-emerald: #34d399;
+            --accent-indigo: #818cf8;
+            --accent-amber: #fbbf24;
+            --accent-rose: #fb7185;
+        }
+
+        * { font-family: 'DM Sans', system-ui, sans-serif; box-sizing: border-box; }
+        body { background: var(--bg-deep); color: var(--text-primary); }
+
+        /* === Layout === */
+        .sidebar {
+            background: var(--bg-panel);
+            border-right: 1px solid var(--border-dim);
+            position: relative;
+        }
+        .sidebar::after {
+            content: '';
+            position: absolute;
+            top: 0; right: 0; bottom: 0;
+            width: 1px;
+            background: linear-gradient(180deg, transparent, rgba(34,211,238,.1) 50%, transparent);
+            pointer-events: none;
+        }
+
+        .main-area {
+            background: var(--bg-deep);
+            background-image:
+                radial-gradient(ellipse 80% 50% at 50% 0%, rgba(56,189,248,.03) 0%, transparent 60%),
+                radial-gradient(ellipse 60% 40% at 80% 100%, rgba(129,140,248,.03) 0%, transparent 50%);
+        }
+
+        .sql-panel {
+            background: var(--bg-panel);
+            border-left: 1px solid var(--border-dim);
+            position: relative;
+        }
+        .sql-panel::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; bottom: 0;
+            width: 1px;
+            background: linear-gradient(180deg, transparent, rgba(52,211,153,.1) 50%, transparent);
+            pointer-events: none;
+        }
+
+        /* === Header === */
+        .top-bar {
+            background: rgba(17,24,39,.85);
+            backdrop-filter: blur(20px) saturate(1.2);
+            border-bottom: 1px solid var(--border-dim);
+        }
+        .top-bar::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(34,211,238,.15) 30%, rgba(129,140,248,.15) 70%, transparent);
+        }
+
+        .logo-mark {
+            width: 36px; height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700; font-size: 15px; color: #fff;
+            box-shadow: 0 0 20px rgba(14,165,233,.25), inset 0 1px 0 rgba(255,255,255,.15);
+            position: relative;
+        }
+        .logo-mark::after {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            border-radius: 11px;
+            background: linear-gradient(135deg, rgba(255,255,255,.2), transparent);
+            z-index: -1;
+        }
+
+        /* === Cards === */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-dim);
+            border-radius: 12px;
+            transition: all .25s cubic-bezier(.4,0,.2,1);
+        }
+        .card:hover {
+            border-color: var(--border-mid);
+            box-shadow: 0 4px 24px rgba(0,0,0,.2), 0 0 0 1px rgba(148,163,184,.05);
+        }
+
+        /* === Table Cards (Sidebar) === */
+        .table-card {
+            background: rgba(255,255,255,.02);
+            border: 1px solid rgba(255,255,255,.05);
+            border-radius: 10px;
+            transition: all .2s cubic-bezier(.4,0,.2,1);
+            cursor: pointer;
+        }
+        .table-card:hover {
+            background: rgba(255,255,255,.05);
+            border-color: rgba(34,211,238,.25);
+            transform: translateX(3px);
+        }
+        .table-card.selected {
+            background: linear-gradient(135deg, rgba(34,211,238,.08), rgba(129,140,248,.06));
+            border-color: rgba(34,211,238,.35);
+            box-shadow: 0 0 24px rgba(34,211,238,.08), inset 0 0 0 1px rgba(34,211,238,.08);
+        }
+
+        /* === Field Items === */
+        .field-item {
+            border-radius: 8px;
+            transition: all .15s ease;
+            cursor: pointer;
+        }
+        .field-item:hover { background: rgba(255,255,255,.04); }
+        .field-item.selected {
+            background: linear-gradient(135deg, rgba(34,211,238,.08), rgba(129,140,248,.05));
+            border-left: 2px solid var(--accent-cyan);
+        }
+
+        /* === Buttons === */
+        .btn-primary {
+            background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
+            color: #fff; border-radius: 10px;
+            transition: all .2s ease;
+            box-shadow: 0 2px 12px rgba(14,165,233,.2), inset 0 1px 0 rgba(255,255,255,.1);
+            font-weight: 600;
+        }
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 24px rgba(14,165,233,.3), 0 2px 4px rgba(14,165,233,.15), inset 0 1px 0 rgba(255,255,255,.1);
+        }
+        .btn-primary:active { transform: translateY(0); }
+
+        .btn-ghost {
+            background: rgba(255,255,255,.03);
+            border: 1px solid rgba(255,255,255,.08);
+            color: var(--text-secondary);
+            border-radius: 10px;
+            transition: all .2s ease;
+        }
+        .btn-ghost:hover {
+            background: rgba(255,255,255,.06);
+            border-color: rgba(34,211,238,.3);
+            color: var(--accent-cyan);
+        }
+
+        .btn-danger {
+            background: rgba(251,113,133,.1);
+            border: 1px solid rgba(251,113,133,.2);
+            color: var(--accent-rose);
+            border-radius: 10px;
+            transition: all .2s ease;
+        }
+        .btn-danger:hover {
+            background: rgba(251,113,133,.2);
+            border-color: rgba(251,113,133,.4);
+            box-shadow: 0 0 16px rgba(251,113,133,.15);
+        }
+
+        /* === Tabs === */
+        .tab-btn { transition: all .2s ease; border-radius: 10px 10px 0 0; }
+        .tab-btn.active {
+            background: var(--bg-card);
+            color: var(--accent-cyan);
+            box-shadow: 0 -2px 12px rgba(34,211,238,.06);
+            font-weight: 600;
+            border-bottom: 2px solid var(--accent-cyan);
+        }
+
+        /* === SQL Preview === */
+        .sql-preview {
+            background: var(--bg-input);
+            border: 1px solid var(--border-dim);
+            border-radius: 12px;
+            box-shadow: inset 0 2px 8px rgba(0,0,0,.3);
+            position: relative;
+        }
+        .sql-preview::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 40px;
+            background: linear-gradient(180deg, rgba(34,211,238,.02), transparent);
+            border-radius: 12px 12px 0 0;
+            pointer-events: none;
+        }
+
+        /* === Section Titles === */
+        .section-title {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: .12em;
+            color: var(--text-muted);
+            font-weight: 700;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .section-title::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, var(--border-dim), transparent);
+        }
+
+        /* === Tags === */
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: .03em;
+        }
+
+        /* === Inputs === */
+        input, select, textarea {
+            background: var(--bg-input);
+            border: 1px solid var(--border-dim);
+            color: var(--text-primary);
+            border-radius: 8px;
+            transition: all .2s ease;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--border-glow);
+            box-shadow: 0 0 0 3px rgba(56,189,248,.08), 0 0 16px rgba(56,189,248,.06);
+        }
+        select { cursor: pointer; }
+        input::placeholder { color: var(--text-muted); }
+
+        /* === Scrollbars === */
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148,163,184,.15); border-radius: 3px; transition: background .2s; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148,163,184,.3); }
+
+        .field-scroll::-webkit-scrollbar { width: 4px; }
+        .field-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); }
+        .field-scroll::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.2); }
+
+        /* === Drag & Drop === */
+        .field-item.drop-above {
+            border-top: 2px solid var(--accent-cyan) !important;
+            box-shadow: 0 -4px 16px rgba(34,211,238,.2);
+        }
+        .field-item.dragging { opacity: 0.3; transform: scale(.97); }
+        .drag-handle { cursor: grab; }
+        .drag-handle:active { cursor: grabbing; }
+
+        /* === Code === */
+        .code-block { font-family: 'JetBrains Mono', monospace; }
+
+        /* === Animations === */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-in { animation: fadeIn .3s ease; }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .5; } }
+        .pulse { animation: pulse 2s infinite; }
+        @keyframes glow-pulse {
+            0%, 100% { box-shadow: 0 0 8px rgba(34,211,238,.1); }
+            50% { box-shadow: 0 0 20px rgba(34,211,238,.2); }
+        }
+
+        /* === Selection === */
+        ::selection { background: rgba(34,211,238,.2); }
+
+        /* === Quick Agg Buttons === */
+        .agg-btn {
+            padding: 8px 0;
+            font-size: 11px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+            transition: all .2s ease;
+            border: 1px solid transparent;
+            letter-spacing: .02em;
+        }
+        .agg-btn:hover { transform: translateY(-1px); }
+
+        /* === Subquery Tab === */
+        .subquery-tab { border-radius: 10px 10px 0 0; margin-right: 4px; }
+
+        /* === Empty State === */
+        .empty-hint {
+            color: var(--text-muted);
+            font-size: 13px;
+            text-align: center;
+            padding: 24px 16px;
+        }
+
+        /* === Add Button === */
+        .add-btn {
+            font-size: 11px;
+            color: var(--accent-cyan);
+            font-weight: 600;
+            letter-spacing: .02em;
+            transition: all .15s ease;
+        }
+        .add-btn:hover { text-shadow: 0 0 12px rgba(34,211,238,.3); }
+
+        /* === Row Items in panels === */
+        .panel-row {
+            background: rgba(255,255,255,.02);
+            border: 1px solid rgba(255,255,255,.04);
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin-bottom: 6px;
+            transition: all .15s ease;
+        }
+        .panel-row:hover {
+            background: rgba(255,255,255,.04);
+            border-color: rgba(255,255,255,.08);
+        }
+
+        /* === Delete icon === */
+        .del-icon {
+            color: var(--text-muted);
+            font-size: 12px;
+            transition: all .15s ease;
+            width: 20px; height: 20px;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 4px;
+        }
+        .del-icon:hover { color: var(--accent-rose); background: rgba(251,113,133,.1); }
+
+        /* === Aggregate select fix (dark mode) === */
+        select option {
+            background: #1a2236;
+            color: #e2e8f0;
+        }
+        select option:disabled {
+            color: #475569;
+        }
+        /* 所有面板内 select 不设固定宽度，让内容自适应 */
+        .panel-row select {
+            min-width: 3rem;
+        }
+        /* 聚合下拉在字段面板中的特定修复 */
+        .field-item select {
+            background: #0d1321 !important;
+            color: #94a3b8 !important;
+            border-color: rgba(148,163,184,.15) !important;
+        }
+        .field-item select:focus {
+            color: #e2e8f0 !important;
+            border-color: rgba(34,211,238,.4) !important;
+        }
+        input[type="checkbox"] {
+            accent-color: var(--accent-cyan);
+            width: 16px; height: 16px;
+        }
+
+        /* === Dark Theme Overrides for JS-rendered content === */
+        .text-gray-400, .text-gray-500 { color: var(--text-muted) !important; }
+        .text-gray-600 { color: var(--text-secondary) !important; }
+        .text-gray-700 { color: var(--text-primary) !important; }
+        .text-gray-800, .text-gray-900 { color: var(--text-primary) !important; }
+        .text-indigo-500, .text-indigo-600 { color: var(--accent-indigo) !important; }
+        .text-indigo-300, .text-indigo-400 { color: var(--accent-cyan) !important; }
+        .text-emerald-600 { color: var(--accent-emerald) !important; }
+        .text-cyan-700 { color: var(--accent-cyan) !important; }
+        .text-amber-600, .text-amber-700 { color: var(--accent-amber) !important; }
+        .text-purple-600 { color: var(--accent-indigo) !important; }
+        .text-rose-600 { color: var(--accent-rose) !important; }
+        .text-red-400 { color: var(--accent-rose) !important; }
+        .text-red-500 { color: var(--accent-rose) !important; }
+        .text-slate-400 { color: var(--text-secondary) !important; }
+        .text-slate-500 { color: var(--text-muted) !important; }
+
+        .bg-gray-50, .bg-gray-100 {
+            background: rgba(255,255,255,.03) !important;
+            border: 1px solid rgba(255,255,255,.04);
+        }
+        .bg-cyan-50 {
+            background: rgba(34,211,238,.06) !important;
+            border-color: rgba(34,211,238,.15) !important;
+        }
+        .bg-cyan-100 { background: rgba(34,211,238,.1) !important; }
+        .border-cyan-200 { border-color: rgba(34,211,238,.2) !important; }
+        .bg-indigo-50 {
+            background: rgba(129,140,248,.06) !important;
+            border-color: rgba(129,140,248,.15) !important;
+        }
+        .bg-indigo-100 { background: rgba(129,140,248,.1) !important; }
+        .border-indigo-100, .border-indigo-200 { border-color: rgba(129,140,248,.15) !important; }
+
+        .bg-white\/5 { background: rgba(255,255,255,.03) !important; }
+        .border-white\/10 { border-color: rgba(255,255,255,.06) !important; }
+
+        .bg-yellow-500\/10 { background: rgba(251,191,36,.08) !important; }
+        mark.bg-yellow-500\/30 {
+            background: rgba(251,191,36,.2) !important;
+            color: var(--accent-amber) !important;
+            padding: 0 3px;
+            border-radius: 3px;
+        }
+
+        .hover\:bg-gray-100:hover { background: rgba(255,255,255,.05) !important; }
+        .hover\:bg-red-50:hover { background: rgba(251,113,133,.1) !important; }
+        .hover\:bg-indigo-50:hover { background: rgba(129,140,248,.08) !important; }
+
+        /* Fix tag in subquery display */
+        .tag.bg-cyan-100 { background: rgba(34,211,238,.1) !important; color: var(--accent-cyan) !important; }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+    <!-- 顶部导航 -->
+    <header class="top-bar relative flex-shrink-0 z-40">
+        <div class="max-w-[1600px] mx-auto px-6 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3.5">
+                <div class="logo-mark">H</div>
+                <div>
+                    <h1 class="text-base font-bold tracking-tight text-slate-100">HIS SQL 生成器 <span class="text-[9px] font-bold tracking-widest uppercase ml-2 px-2 py-0.5 rounded-md border" style="color:var(--accent-cyan);border-color:rgba(34,211,238,.25);background:rgba(34,211,238,.06)">PRO</span></h1>
+                    <p class="text-[11px] mt-0.5" style="color:var(--text-muted)">可视化构建复杂查询 · 支持嵌套子查询</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="document.getElementById('importModal').classList.remove('hidden')" class="btn-ghost px-4 py-2 text-sm flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    导入字典
+                </button>
+                <button onclick="exportExcelTemplate()" class="btn-ghost px-4 py-2 text-sm flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    导出模板
+                </button>
+                <button onclick="loadSampleData()" class="btn-primary px-5 py-2 text-sm flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    加载示例
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主布局 -->
+    <div class="flex-1 flex max-w-[1600px] mx-auto w-full gap-0 min-h-0 overflow-hidden">
+        <!-- 左侧边栏 -->
+        <aside class="sidebar w-80 flex-shrink-0 flex flex-col min-h-0">
+            <div class="p-4 pb-2">
+                <div class="section-title" style="color:var(--text-muted)">📚 数据字典</div>
+                <div class="relative mb-3">
+                    <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style="color:var(--text-muted)" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <input type="text" id="tableSearch" placeholder="搜索表名/字段/描述..." class="w-full py-2.5 pl-9 pr-3 text-sm rounded-xl" style="background:var(--bg-input);border:1px solid var(--border-dim);color:var(--text-primary)" oninput="filterTables()">
+                </div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px]" style="color:var(--text-muted)">共 <span id="tableCount" style="color:var(--accent-cyan);font-weight:700">0</span> 张表</span>
+                </div>
+            </div>
+            <div id="tableList" class="flex-1 overflow-y-auto px-3 pb-4 space-y-1"></div>
+        </aside>
+
+        <!-- 主区域 -->
+        <main class="main-area flex-1 flex flex-col overflow-hidden">
+            <!-- 查询标签页栏 -->
+            <div class="px-5 pt-3 pb-0 flex items-end gap-1" style="background:var(--bg-panel);border-bottom:1px solid var(--border-dim)">
+                <div id="queryTabs" class="flex items-end gap-1 overflow-x-auto pb-0">
+                    <!-- 动态生成 -->
+                </div>
+                <button onclick="addSubQuery()" class="mb-1 px-3 py-1.5 text-xs rounded-lg flex items-center gap-1.5 whitespace-nowrap font-medium transition-all" style="color:var(--accent-cyan);border:1px solid rgba(34,211,238,.15);background:rgba(34,211,238,.04)" onmouseover="this.style.background='rgba(34,211,238,.1)';this.style.borderColor='rgba(34,211,238,.3)'" onmouseout="this.style.background='rgba(34,211,238,.04)';this.style.borderColor='rgba(34,211,238,.15)'">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    新建子查询
+                </button>
+            </div>
+
+            <!-- 查询配置区 -->
+            <div id="queryContent" class="flex-1 overflow-y-auto p-5">
+                <!-- 当前查询块的配置 -->
+            </div>
+        </main>
+
+        <!-- 右侧 SQL 预览 -->
+        <aside class="sql-panel w-96 flex-shrink-0 flex flex-col min-h-0">
+            <div class="p-4 pb-3" style="border-bottom:1px solid var(--border-dim)">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="section-title" style="color:var(--text-muted);margin-bottom:0">SQL 预览</span>
+                    <span id="sqlHint" class="tag" style="background:rgba(52,211,153,.08);color:var(--accent-emerald);border:1px solid rgba(52,211,153,.2)">主查询</span>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="copySQL()" class="flex-1 btn-primary py-2.5 text-xs flex items-center justify-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        复制 SQL
+                    </button>
+                    <button onclick="resetAll()" class="btn-danger py-2.5 px-3 text-xs flex items-center gap-1" title="重置所有">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4">
+                <pre id="sqlPreview" class="sql-preview text-xs code-block overflow-x-auto whitespace-pre-wrap min-h-[220px] leading-relaxed p-5" style="color:var(--accent-emerald)">SELECT
+    -- 选择字段和表后，SQL 自动生成</pre>
+            </div>
+            <div class="p-4" style="border-top:1px solid var(--border-dim)">
+                <div class="section-title" style="color:var(--text-muted)">⚡ 快捷统计</div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="addQuickAggregate('COUNT')" class="agg-btn" style="background:rgba(129,140,248,.08);color:var(--accent-indigo);border-color:rgba(129,140,248,.15)" onmouseover="this.style.background='rgba(129,140,248,.15)';this.style.boxShadow='0 0 12px rgba(129,140,248,.15)'" onmouseout="this.style.background='rgba(129,140,248,.08)';this.style.boxShadow='none'">COUNT</button>
+                    <button onclick="addQuickAggregate('SUM')" class="agg-btn" style="background:rgba(52,211,153,.08);color:var(--accent-emerald);border-color:rgba(52,211,153,.15)" onmouseover="this.style.background='rgba(52,211,153,.15)';this.style.boxShadow='0 0 12px rgba(52,211,153,.15)'" onmouseout="this.style.background='rgba(52,211,153,.08)';this.style.boxShadow='none'">SUM</button>
+                    <button onclick="addQuickAggregate('AVG')" class="agg-btn" style="background:rgba(251,191,36,.08);color:var(--accent-amber);border-color:rgba(251,191,36,.15)" onmouseover="this.style.background='rgba(251,191,36,.15)';this.style.boxShadow='0 0 12px rgba(251,191,36,.15)'" onmouseout="this.style.background='rgba(251,191,36,.08)';this.style.boxShadow='none'">AVG</button>
+                    <button onclick="addQuickAggregate('MAX')" class="agg-btn" style="background:rgba(34,211,238,.08);color:var(--accent-cyan);border-color:rgba(34,211,238,.15)" onmouseover="this.style.background='rgba(34,211,238,.15)';this.style.boxShadow='0 0 12px rgba(34,211,238,.15)'" onmouseout="this.style.background='rgba(34,211,238,.08)';this.style.boxShadow='none'">MAX</button>
+                    <button onclick="addQuickAggregate('MIN')" class="agg-btn" style="background:rgba(251,113,133,.08);color:var(--accent-rose);border-color:rgba(251,113,133,.15)" onmouseover="this.style.background='rgba(251,113,133,.15)';this.style.boxShadow='0 0 12px rgba(251,113,133,.15)'" onmouseout="this.style.background='rgba(251,113,133,.08)';this.style.boxShadow='none'">MIN</button>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- 导入模态框 -->
+    <div id="importModal" class="fixed inset-0 hidden flex items-center justify-center z-50" style="background:rgba(0,0,0,.6);backdrop-filter:blur(8px)">
+        <div class="rounded-2xl p-6 w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto" style="background:var(--bg-panel);border:1px solid var(--border-mid);box-shadow:0 32px 64px rgba(0,0,0,.4)">
+            <div class="flex justify-between items-center mb-5">
+                <h3 class="text-lg font-semibold" style="color:var(--text-primary)">📥 导入数据字典</h3>
+                <button onclick="document.getElementById('importModal').classList.add('hidden')" class="w-8 h-8 rounded-lg flex items-center justify-center transition-colors" style="color:var(--text-muted)" onmouseover="this.style.background='rgba(255,255,255,.05)'" onmouseout="this.style.background='transparent'">✕</button>
+            </div>
+            <div class="flex gap-2 mb-4">
+                <button id="tabJson" onclick="switchImportTab('json')" class="px-4 py-2 rounded-lg text-sm font-medium" style="background:rgba(34,211,238,.12);color:var(--accent-cyan);border:1px solid rgba(34,211,238,.25)">JSON 粘贴</button>
+                <button id="tabExcel" onclick="switchImportTab('excel')" class="px-4 py-2 rounded-lg text-sm font-medium" style="background:rgba(255,255,255,.03);color:var(--text-secondary);border:1px solid var(--border-dim)">Excel 导入</button>
+            </div>
+            <div id="jsonImportPanel">
+                <pre class="p-3 rounded-lg text-xs mb-3" style="background:var(--bg-input);color:var(--text-muted);border:1px solid var(--border-dim)">[{"tableName":"patient","tableComment":"患者信息表","fields":[{"name":"patient_id","type":"varchar","comment":"患者ID"}]}]</pre>
+                <textarea id="importData" rows="6" class="w-full p-3 text-sm font-mono mb-4" style="background:var(--bg-input);border:1px solid var(--border-dim);color:var(--text-primary)" placeholder="粘贴 JSON..."></textarea>
+                <div class="flex justify-end gap-3">
+                    <button onclick="document.getElementById('importModal').classList.add('hidden')" class="btn-ghost px-4 py-2 text-sm">取消</button>
+                    <button onclick="importDataDict()" class="btn-primary px-5 py-2 text-sm">导入</button>
+                </div>
+            </div>
+            <div id="excelImportPanel" class="hidden">
+                <div onclick="document.getElementById('excelFile').click()" ondragover="this.style.borderColor='rgba(34,211,238,.5)';event.preventDefault()" ondragleave="this.style.borderColor='var(--border-dim)'" ondrop="handleExcelDrop(event)" class="border-2 border-dashed rounded-xl p-10 text-center mb-4 cursor-pointer transition-all" style="border-color:var(--border-dim);background:rgba(255,255,255,.01)">
+                    <svg class="w-10 h-10 mx-auto mb-3" style="color:var(--text-muted)" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                    <p class="mb-1" style="color:var(--text-secondary)">点击或拖拽 Excel 文件</p>
+                    <p class="text-xs" style="color:var(--text-muted)">支持 .xlsx .xls</p>
+                    <input type="file" id="excelFile" accept=".xlsx,.xls" class="hidden" onchange="handleExcelSelect(event)">
+                </div>
+                <div id="excelPreview" class="hidden mb-4">
+                    <h4 class="font-medium mb-2 text-sm" style="color:var(--text-primary)">解析预览</h4>
+                    <div class="grid grid-cols-2 gap-2 mb-3">
+                        <input type="text" id="excelTableName" class="p-2 text-sm" placeholder="表名">
+                        <input type="text" id="excelTableComment" class="p-2 text-sm" placeholder="表说明">
+                    </div>
+                    <div id="excelFieldsPreview" class="max-h-40 overflow-y-auto p-2 text-xs rounded-lg" style="background:var(--bg-input);border:1px solid var(--border-dim)"></div>
+                </div>
+                <div class="flex justify-end gap-3">
+                    <button onclick="document.getElementById('importModal').classList.add('hidden')" class="btn-ghost px-4 py-2 text-sm">取消</button>
+                    <button onclick="importFromExcel()" class="btn-primary px-5 py-2 text-sm">导入此表</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="app_core.js"></script>
+    <script src="app_actions.js"></script>
+</body>
+</html>
